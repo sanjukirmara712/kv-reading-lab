@@ -3,70 +3,141 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-<title>KV Reading Lab</title>
+<title>KV Reading Lab 2.0</title>
 
 <style>
+* { box-sizing: border-box; }
+
 body {
-  font-family: Arial, sans-serif;
-  background: #eaf1ff;
   margin: 0;
-  text-align: center;
+  font-family: Arial, sans-serif;
+  background: #edf2ff;
+  color: #203047;
 }
 
 header {
-  background: #1565c0;
+  background: linear-gradient(120deg,#123b78,#1976d2);
   color: white;
-  padding: 25px;
+  text-align: center;
+  padding: 25px 15px;
+}
+
+header h1 { margin: 0; }
+
+.container {
+  max-width: 900px;
+  margin: auto;
+  padding: 15px;
 }
 
 .card {
   background: white;
-  margin: 20px auto;
   padding: 20px;
-  max-width: 600px;
+  margin-bottom: 15px;
   border-radius: 15px;
-  box-shadow: 0 4px 12px #0002;
+  box-shadow: 0 4px 12px #0001;
 }
 
-button {
-  padding: 15px 20px;
-  border: none;
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2,1fr);
+  gap: 12px;
+}
+
+label {
+  display: block;
+  font-weight: bold;
+  margin-bottom: 6px;
+}
+
+input, select {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #bbb;
   border-radius: 8px;
+  font-size: 16px;
+}
+
+#passage {
+  background: #fff9e5;
+  border-left: 5px solid orange;
+  padding: 20px;
+  font-size: 23px;
+  line-height: 1.8;
+  border-radius: 8px;
+}
+
+.buttons { text-align: center; }
+
+button {
+  border: none;
+  border-radius: 9px;
+  padding: 14px 18px;
   color: white;
-  font-size: 17px;
+  font-size: 16px;
+  font-weight: bold;
   margin: 5px;
   cursor: pointer;
 }
 
-#start {
-  background: #16803c;
-}
+button:disabled { opacity: .45; }
 
-#stop {
-  background: #d32f2f;
-}
-
-button:disabled {
-  opacity: 0.5;
-}
-
-select {
-  padding: 12px;
-  font-size: 17px;
-}
-
-#output {
-  background: #f0f5ff;
-  padding: 20px;
-  min-height: 80px;
-  border-radius: 10px;
-  font-size: 20px;
-}
+#start { background: #16803c; }
+#stop { background: #dc2626; }
+#reset { background: #e68a00; }
 
 #status {
+  text-align: center;
   font-weight: bold;
-  color: #1565c0;
+  padding: 10px;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  gap: 10px;
+}
+
+.metric {
+  text-align: center;
+  padding: 18px 5px;
+  border-radius: 12px;
+}
+
+.blue { background: #dceeff; color: #1256a0; }
+.green { background: #dcfce7; color: #166534; }
+.purple { background: #f3e5ff; color: #7b1fa2; }
+
+.number {
+  font-size: 35px;
+  font-weight: bold;
+  margin: 12px 0;
+}
+
+#output, #analysis {
+  background: #f0f4ff;
+  padding: 18px;
+  border-radius: 10px;
+  min-height: 70px;
+  font-size: 19px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.correct { color: #16803c; }
+.wrong { color: #d32f2f; }
+.missing { color: #777; }
+
+footer {
+  text-align: center;
+  padding: 20px;
+  color: #555;
+}
+
+@media(max-width:600px) {
+  .grid { grid-template-columns: 1fr; }
+  .number { font-size: 28px; }
+  #passage { font-size: 21px; }
 }
 </style>
 </head>
@@ -74,208 +145,538 @@ select {
 <body>
 
 <header>
-  <h1>📚 KV READING LAB</h1>
-  <h3>KENDRIYA VIDYALAYA</h3>
-  <p>Digital Reading Fluency Assessment</p>
-  <p>पठन कौशल मूल्यांकन</p>
+<h1>📚 KV READING LAB</h1>
+<h3>KENDRIYA VIDYALAYA</h3>
+<p>Digital Reading Fluency Assessment</p>
+<p>पठन कौशल मूल्यांकन | Version 2.0</p>
 </header>
 
+<div class="container">
+
 <div class="card">
+<h2>👨‍🎓 Student Details</h2>
 
-  <h2>🎤 Microphone Test</h2>
+<div class="grid">
 
-  <select id="language">
-    <option value="en-IN">English</option>
-    <option value="hi-IN">Hindi</option>
-  </select>
+<div>
+<label>Student Name / विद्यार्थी का नाम</label>
+<input id="student" placeholder="Enter student name">
+</div>
 
-  <h3>Reading Passage</h3>
+<div>
+<label>Class / कक्षा</label>
+<select id="className">
+<option value="1">Class I</option>
+<option value="2">Class II</option>
+<option value="3">Class III</option>
+<option value="4">Class IV</option>
+<option value="5" selected>Class V</option>
+</select>
+</div>
 
-  <p id="passage">
-    The sun rises in the east.
-    Birds sing in the trees.
-    Children go to school every morning.
-  </p>
+<div>
+<label>Language / भाषा</label>
+<select id="language">
+<option value="en-IN">English</option>
+<option value="hi-IN">Hindi</option>
+</select>
+</div>
 
-  <button id="start" onclick="startReading()">
-    🎤 Start Reading
-  </button>
+<div>
+<label>Reading Level</label>
+<select id="level">
+<option value="0">Easy</option>
+<option value="1">Medium</option>
+<option value="2">Hard</option>
+</select>
+</div>
 
-  <button id="stop" onclick="stopReading()" disabled>
-    ⏹ Stop Reading
-  </button>
+</div>
+</div>
 
-  <p id="status">Ready to start</p>
+<div class="card">
+<h2>📖 Reading Passage</h2>
+<div id="passage"></div>
+<p>Read the passage aloud clearly.</p>
+<p>अनुच्छेद को स्पष्ट आवाज में पढ़ें।</p>
+</div>
+
+<div class="card buttons">
+
+<button id="start" onclick="startReading()">
+🎤 Start Reading
+</button>
+
+<button id="stop" onclick="stopReading()" disabled>
+⏹ Stop Reading
+</button>
+
+<button id="reset" onclick="resetReading()">
+🔄 Reset
+</button>
+
+<div id="status">Ready to start reading</div>
 
 </div>
 
 <div class="card">
 
-  <h2>📝 Recognised Speech</h2>
+<h2>📊 Reading Performance</h2>
 
-  <div id="output">
-    Your spoken words will appear here.
-  </div>
+<div class="metrics">
+
+<div class="metric blue">
+Reading Speed
+<div class="number" id="wpm">0</div>
+WPM
+</div>
+
+<div class="metric green">
+Estimated Accuracy
+<div class="number" id="accuracy">0%</div>
+Accuracy
+</div>
+
+<div class="metric purple">
+Duration
+<div class="number" id="duration">0</div>
+Seconds
+</div>
 
 </div>
+</div>
+
+<div class="card">
+<h2>📝 Recognised Speech</h2>
+<div id="output">
+Your spoken words will appear here.
+</div>
+</div>
+
+<div class="card">
+<h2>🎯 Word Analysis</h2>
+<p class="correct">Green: Correct words</p>
+<p class="wrong">Red: Substituted or extra words</p>
+<p class="missing">Grey: Missing words</p>
+<div id="analysis">Complete reading to view analysis.</div>
+</div>
+
+<div class="card">
+<h2>🏆 Reading Feedback</h2>
+<div id="feedback">Waiting for reading assessment.</div>
+</div>
+
+</div>
+
+<footer>
+KV Reading Lab | Digital Learning Initiative
+</footer>
 
 <script>
 
-let recognition;
-let active = false;
-let finalText = "";
-let speechError = false;
-let timer;
-
 const $ = id => document.getElementById(id);
 
-$("language").onchange = function() {
-  $("passage").innerText =
-    this.value === "hi-IN"
-    ? "सूरज पूर्व दिशा से निकलता है। बच्चे प्रतिदिन विद्यालय जाते हैं। हमें मन लगाकर पढ़ना चाहिए।"
-    : "The sun rises in the east. Birds sing in the trees. Children go to school every morning.";
+const passages = {
+
+"en-IN": {
+
+1: [
+"I am a boy. I have a red ball.",
+"This is my school. I love my school.",
+"The little cat sits under a tree."
+],
+
+2: [
+"I have a small garden. Flowers grow in it.",
+"Riya goes to school every day. She likes reading books.",
+"The birds fly in the sky. They build nests in tall trees."
+],
+
+3: [
+"The sun gives us light and heat. Plants need sunlight to grow.",
+"Trees are our friends. They give us fruits, shade and fresh air.",
+"Children should eat healthy food, exercise regularly and keep their surroundings clean."
+],
+
+4: [
+"Our school has a beautiful garden. We water the plants every morning.",
+"Water is precious. We should never waste water and always keep our rivers clean.",
+"India is a country of many languages, cultures and traditions. We celebrate our diversity with respect."
+],
+
+5: [
+"The sun rises in the east. Birds sing in the trees. Children go to school every morning.",
+"Education helps us develop knowledge, skills and good values. We should respect everyone and work together.",
+"The village panchayat plays an important role in rural development. Its members discuss problems and make decisions for the welfare of the community."
+]
+
+},
+
+"hi-IN": {
+
+1: [
+यह मेरा घर है। मेरे पास एक गेंद है।,
+राम आम खाता है। सीता पानी पीती है।,
+बिल्ली पेड़ के नीचे बैठी है।
+].map(String),
+
+2: [
+"मेरा विद्यालय बहुत सुंदर है। मैं रोज विद्यालय जाता हूँ।",
+"बगीचे में रंग बिरंगे फूल खिले हैं। तितलियाँ उड़ रही हैं।",
+"हमें प्रतिदिन सुबह जल्दी उठना चाहिए और समय पर विद्यालय जाना चाहिए।"
+],
+
+3: [
+"सूरज पूर्व दिशा से निकलता है। हमें सूर्य से प्रकाश मिलता है।",
+"पेड़ हमारे मित्र हैं। वे हमें फल, फूल और शुद्ध हवा देते हैं।",
+"हमें अपने आसपास सफाई रखनी चाहिए और सभी लोगों की सहायता करनी चाहिए।"
+],
+
+4: [
+"हमारे विद्यालय में एक सुंदर पुस्तकालय है। बच्चे वहाँ पुस्तकें पढ़ते हैं।",
+"जल हमारे जीवन के लिए बहुत आवश्यक है। हमें पानी की बचत करनी चाहिए।",
+"भारत विविधताओं का देश है। यहाँ अनेक भाषाएँ बोली जाती हैं और विभिन्न त्योहार मनाए जाते हैं।"
+],
+
+5: [
+"सूरज पूर्व दिशा से निकलता है। बच्चे प्रतिदिन विद्यालय जाते हैं। हमें मन लगाकर पढ़ना चाहिए।",
+"शिक्षा हमारे जीवन में ज्ञान और अच्छे संस्कारों का विकास करती है। हमें सभी का सम्मान करना चाहिए।",
+"ग्राम पंचायत गाँव के विकास में महत्वपूर्ण भूमिका निभाती है। पंचायत के सदस्य मिलकर गाँव की समस्याओं का समाधान करते हैं।"
+]
+
+}
+
 };
 
-function resetButtons() {
-  active = false;
+let recognition = null;
+let reading = false;
+let transcript = "";
+let startTime = 0;
+let stopTime = 0;
+let timer = null;
+let stopTimer = null;
+
+function loadPassage() {
+  $("passage").innerText =
+    passages[$("language").value]
+    [$("className").value]
+    [Number($("level").value)];
+}
+
+function words(text) {
+  return text.normalize("NFC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu," ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+function lockFields(value) {
+  ["student","className","language","level"]
+  .forEach(id => $(id).disabled = value);
+}
+
+function resetReading() {
+
+  const old = recognition;
+  recognition = null;
+  reading = false;
+
+  clearInterval(timer);
+  clearTimeout(stopTimer);
+
+  if(old) {
+    try { old.abort(); } catch(e) {}
+  }
+
+  transcript = "";
+  startTime = 0;
+  stopTime = 0;
+
+  $("wpm").innerText = "0";
+  $("accuracy").innerText = "0%";
+  $("duration").innerText = "0";
+  $("output").innerText = "Your spoken words will appear here.";
+  $("analysis").innerText = "Complete reading to view analysis.";
+  $("feedback").innerText = "Waiting for reading assessment.";
+  $("status").innerText = "Ready to start reading";
+
   $("start").disabled = false;
   $("stop").disabled = true;
-  $("language").disabled = false;
-  clearTimeout(timer);
+
+  lockFields(false);
 }
 
 function startReading() {
 
-  if (active) return;
+  if(reading) return;
 
-  const SpeechRecognition =
-    window.SpeechRecognition ||
-    window.webkitSpeechRecognition;
+  const SR = window.SpeechRecognition ||
+             window.webkitSpeechRecognition;
 
-  if (!SpeechRecognition) {
+  if(!SR) {
     $("status").innerText =
-      "Speech Recognition is not supported.";
+      "Speech recognition not supported. Try Chrome.";
     return;
   }
 
-  const session = new SpeechRecognition();
+  resetReading();
+
+  const session = new SR();
+
   recognition = session;
+  reading = true;
 
   session.lang = $("language").value;
   session.continuous = true;
   session.interimResults = true;
-
-  finalText = "";
-  speechError = false;
-  active = true;
+  session.maxAlternatives = 1;
 
   $("output").innerText = "";
   $("status").innerText = "Starting microphone...";
   $("start").disabled = true;
   $("stop").disabled = false;
-  $("language").disabled = true;
+
+  lockFields(true);
 
   session.onstart = function() {
-    if (recognition !== session) return;
+
+    if(recognition !== session) return;
+
+    startTime = Date.now();
+
     $("status").innerText = "🎤 Listening...";
+
+    timer = setInterval(function() {
+      $("duration").innerText =
+        Math.floor((Date.now()-startTime)/1000);
+    },250);
   };
 
   session.onresult = function(event) {
 
-    if (recognition !== session) return;
+    if(recognition !== session) return;
 
-    let interimText = "";
+    let parts = [];
 
-    for (let i = event.resultIndex;
-         i < event.results.length; i++) {
+    for(let i=0;i<event.results.length;i++) {
 
-      const text = event.results[i][0].transcript;
+      let text =
+        event.results[i][0].transcript.trim();
 
-      if (event.results[i].isFinal) {
-        finalText += text + " ";
-      } else {
-        interimText += text;
+      if(!text) continue;
+
+      let previous = parts.join(" ");
+
+      if(previous &&
+         text.toLowerCase().startsWith(
+         previous.toLowerCase())) {
+
+        parts = [text];
+
+      } else if(!previous ||
+        !previous.toLowerCase().endsWith(
+        text.toLowerCase())) {
+
+        parts.push(text);
       }
     }
 
-    $("output").innerText =
-      finalText + interimText;
+    transcript = parts.join(" ").trim();
+
+    $("output").innerText = transcript;
   };
 
   session.onerror = function(event) {
 
-    if (recognition !== session) return;
+    if(recognition !== session) return;
 
-    speechError = true;
-
-    $("status").innerText =
-      "Speech Error: " + event.error;
-
-    recognition = null;
-
-    try { session.abort(); } catch (e) {}
-
-    resetButtons();
+    finishReading("Speech error: " + event.error);
   };
 
   session.onend = function() {
 
-    if (recognition !== session) return;
+    if(recognition !== session) return;
 
-    if (!speechError) {
-      $("status").innerText =
-        $("output").innerText.trim()
-        ? "✅ Reading completed"
-        : "No speech captured";
-    }
-
-    recognition = null;
-    resetButtons();
+    finishReading();
   };
 
   try {
     session.start();
-  } catch (error) {
-    $("status").innerText = error.message;
-    recognition = null;
-    resetButtons();
+  } catch(error) {
+    finishReading(error.message);
   }
 }
 
 function stopReading() {
 
-  if (!recognition || !active) return;
+  if(!recognition || !reading) return;
 
   const session = recognition;
 
-  $("stop").disabled = true;
+  stopTime = Date.now();
+
+  clearInterval(timer);
+
   $("status").innerText = "Finishing reading...";
+  $("stop").disabled = true;
 
-  timer = setTimeout(function() {
+  stopTimer = setTimeout(function() {
 
-    if (recognition !== session) return;
+    if(recognition !== session) return;
 
-    recognition = null;
+    finishReading();
 
-    try { session.abort(); } catch (e) {}
-
-    $("status").innerText =
-      $("output").innerText.trim()
-      ? "Reading stopped. Available speech shown."
-      : "No speech captured";
-
-    resetButtons();
-
-  }, 4000);
+  },3000);
 
   try {
     session.stop();
-  } catch (e) {
-    recognition = null;
-    resetButtons();
-    $("status").innerText = e.message;
+  } catch(error) {
+    finishReading(error.message);
   }
 }
+
+function finishReading(error) {
+
+  if(!reading) return;
+
+  const old = recognition;
+
+  recognition = null;
+  reading = false;
+
+  clearInterval(timer);
+  clearTimeout(stopTimer);
+
+  if(old) {
+    try { old.abort(); } catch(e) {}
+  }
+
+  $("start").disabled = false;
+  $("stop").disabled = true;
+
+  lockFields(false);
+
+  if(!transcript || !startTime) {
+
+    $("status").innerText =
+      error || "No speech captured";
+
+    return;
+  }
+
+  const seconds = Math.max(
+    1,((stopTime || Date.now())-startTime)/1000
+  );
+
+  $("duration").innerText = Math.round(seconds);
+
+  calculateResult(seconds);
+
+  $("status").innerText =
+    error ? error + " — Partial result" :
+    "✅ Reading completed";
+}
+
+function calculateResult(seconds) {
+
+  const expected = words($("passage").innerText);
+  const spoken = words(transcript);
+
+  const n = expected.length;
+  const m = spoken.length;
+
+  const dp = Array.from(
+    {length:n+1},
+    ()=>Array(m+1).fill(0)
+  );
+
+  for(let i=0;i<=n;i++) dp[i][0]=i;
+  for(let j=0;j<=m;j++) dp[0][j]=j;
+
+  for(let i=1;i<=n;i++) {
+
+    for(let j=1;j<=m;j++) {
+
+      dp[i][j] = Math.min(
+        dp[i-1][j]+1,
+        dp[i][j-1]+1,
+        dp[i-1][j-1]+
+        (expected[i-1]===spoken[j-1]?0:1)
+      );
+    }
+  }
+
+  let accuracy = Math.max(
+    0,Math.round((1-dp[n][m]/n)*100)
+  );
+
+  let speed = Math.round(m*60/seconds);
+
+  $("wpm").innerText = speed;
+  $("accuracy").innerText = accuracy+"%";
+
+  let i=n,j=m;
+  let result=[];
+
+  while(i>0 || j>0) {
+
+    if(i>0 && j>0 &&
+       expected[i-1]===spoken[j-1] &&
+       dp[i][j]===dp[i-1][j-1]) {
+
+      result.push([spoken[j-1],"correct"]);
+      i--;j--;
+
+    } else if(i>0 && j>0 &&
+       dp[i][j]===dp[i-1][j-1]+1) {
+
+      result.push([spoken[j-1],"wrong"]);
+      i--;j--;
+
+    } else if(i>0 &&
+       dp[i][j]===dp[i-1][j]+1) {
+
+      result.push([expected[i-1],"missing"]);
+      i--;
+
+    } else {
+
+      result.push([spoken[j-1],"wrong"]);
+      j--;
+    }
+  }
+
+  $("analysis").innerText = "";
+
+  result.reverse().forEach(function(item) {
+
+    const span = document.createElement("span");
+
+    span.className = item[1];
+    span.textContent = item[0]+" ";
+
+    $("analysis").appendChild(span);
+  });
+
+  $("feedback").innerText =
+    accuracy>=90 ? "🌟 Excellent reading match!" :
+    accuracy>=75 ? "👏 Good effort. Keep practising." :
+    accuracy>=50 ? "📖 Practise reading slowly and clearly." :
+    "💪 Try again with teacher support.";
+}
+
+["className","language","level"].forEach(id => {
+
+  $(id).onchange = function() {
+    resetReading();
+    loadPassage();
+  };
+
+});
+
+loadPassage();
 
 </script>
 
