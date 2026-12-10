@@ -85,6 +85,7 @@ button:disabled { opacity: .45; }
 #start { background: #16803c; }
 #stop { background: #dc2626; }
 #reset { background: #e68a00; }
+#save { background: #1565c0; }
 
 #status {
   text-align: center;
@@ -159,8 +160,8 @@ footer {
 <div class="grid">
 
 <div>
-<label>Student Name / विद्यार्थी का नाम</label>
-<input id="student" placeholder="Enter student name">
+<label>Student Code / विद्यार्थी कोड</label>
+<input id="student" placeholder="Enter student code (e.g. TEST01)">
 </div>
 
 <div>
@@ -215,6 +216,8 @@ footer {
 🔄 Reset
 </button>
 
+<button id="save" onclick="copyReadingResult()" disabled>💾 Copy Result for Teacher</button>
+<div id="saveStatus" role="status"></div>
 <div id="status">Ready to start reading</div>
 
 </div>
@@ -348,6 +351,7 @@ const passages = {
 
 };
 
+let completedResult = null;
 let recognition = null;
 let reading = false;
 let transcript = "";
@@ -378,6 +382,9 @@ function lockFields(value) {
 }
 
 function resetReading() {
+  completedResult = null;
+  $("save").disabled = true;
+  $("saveStatus").textContent = "";
 
   const old = recognition;
   recognition = null;
@@ -408,9 +415,24 @@ function resetReading() {
   lockFields(false);
 }
 
+async function copyReadingResult() {
+  if (!completedResult) return;
+  if (!completedResult.student) {
+    $("saveStatus").textContent = "Enter a student code before starting a new reading.";
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(completedResult));
+    $("saveStatus").textContent = "Copied. Paste into the private Teacher Save page. Not yet saved to Google Sheet.";
+  } catch (e) {
+    $("saveStatus").textContent = "Clipboard unavailable. Open the site directly in Chrome and retry.";
+  }
+}
+
 function startReading() {
 
   if(reading) return;
+  if (!$("student").value.trim()) { $("status").textContent = "Enter a student code first."; return; }
 
   const SR = window.SpeechRecognition ||
              window.webkitSpeechRecognition;
@@ -573,6 +595,19 @@ function finishReading(error) {
   $("duration").innerText = Math.round(seconds);
 
   calculateResult(seconds);
+  if (!error) {
+    completedResult = {
+      student: $("student").value.trim(),
+      className: $("className").selectedOptions[0].text,
+      language: $("language").selectedOptions[0].text,
+      passage: $("passage").innerText,
+      wpm: Number($("wpm").innerText),
+      accuracy: parseFloat($("accuracy").innerText),
+      duration: Math.round(seconds),
+      spoken: transcript
+    };
+    $("save").disabled = false;
+  }
 
   $("status").innerText =
     error ? error + " — Partial result" :
