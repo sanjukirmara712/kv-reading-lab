@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>KV Reading Lab</title>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #eaf1ff;
+  margin: 0;
+  text-align: center;
+}
+
+header {
+  background: #1565c0;
+  color: white;
+  padding: 25px;
+}
+
+.card {
+  background: white;
+  margin: 20px auto;
+  padding: 20px;
+  max-width: 600px;
+  border-radius: 15px;
+  box-shadow: 0 4px 12px #0002;
+}
+
+button {
+  padding: 15px 20px;
+  border: none;
+  border-radius: 8px;
+  color: white;
+  font-size: 17px;
+  margin: 5px;
+  cursor: pointer;
+}
+
+#start {
+  background: #16803c;
+}
+
+#stop {
+  background: #d32f2f;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+select {
+  padding: 12px;
+  font-size: 17px;
+}
+
+#output {
+  background: #f0f5ff;
+  padding: 20px;
+  min-height: 80px;
+  border-radius: 10px;
+  font-size: 20px;
+}
+
+#status {
+  font-weight: bold;
+  color: #1565c0;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>📚 KV READING LAB</h1>
+  <h3>KENDRIYA VIDYALAYA</h3>
+  <p>Digital Reading Fluency Assessment</p>
+  <p>पठन कौशल मूल्यांकन</p>
+</header>
+
+<div class="card">
+
+  <h2>🎤 Microphone Test</h2>
+
+  <select id="language">
+    <option value="en-IN">English</option>
+    <option value="hi-IN">Hindi</option>
+  </select>
+
+  <h3>Reading Passage</h3>
+
+  <p id="passage">
+    The sun rises in the east.
+    Birds sing in the trees.
+    Children go to school every morning.
+  </p>
+
+  <button id="start" onclick="startReading()">
+    🎤 Start Reading
+  </button>
+
+  <button id="stop" onclick="stopReading()" disabled>
+    ⏹ Stop Reading
+  </button>
+
+  <p id="status">Ready to start</p>
+
+</div>
+
+<div class="card">
+
+  <h2>📝 Recognised Speech</h2>
+
+  <div id="output">
+    Your spoken words will appear here.
+  </div>
+
+</div>
+
+<script>
+
+let recognition;
+let active = false;
+let finalText = "";
+let speechError = false;
+let timer;
+
+const $ = id => document.getElementById(id);
+
+$("language").onchange = function() {
+  $("passage").innerText =
+    this.value === "hi-IN"
+    ? "सूरज पूर्व दिशा से निकलता है। बच्चे प्रतिदिन विद्यालय जाते हैं। हमें मन लगाकर पढ़ना चाहिए।"
+    : "The sun rises in the east. Birds sing in the trees. Children go to school every morning.";
+};
+
+function resetButtons() {
+  active = false;
+  $("start").disabled = false;
+  $("stop").disabled = true;
+  $("language").disabled = false;
+  clearTimeout(timer);
+}
+
+function startReading() {
+
+  if (active) return;
+
+  const SpeechRecognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    $("status").innerText =
+      "Speech Recognition is not supported.";
+    return;
+  }
+
+  const session = new SpeechRecognition();
+  recognition = session;
+
+  session.lang = $("language").value;
+  session.continuous = true;
+  session.interimResults = true;
+
+  finalText = "";
+  speechError = false;
+  active = true;
+
+  $("output").innerText = "";
+  $("status").innerText = "Starting microphone...";
+  $("start").disabled = true;
+  $("stop").disabled = false;
+  $("language").disabled = true;
+
+  session.onstart = function() {
+    if (recognition !== session) return;
+    $("status").innerText = "🎤 Listening...";
+  };
+
+  session.onresult = function(event) {
+
+    if (recognition !== session) return;
+
+    let interimText = "";
+
+    for (let i = event.resultIndex;
+         i < event.results.length; i++) {
+
+      const text = event.results[i][0].transcript;
+
+      if (event.results[i].isFinal) {
+        finalText += text + " ";
+      } else {
+        interimText += text;
+      }
+    }
+
+    $("output").innerText =
+      finalText + interimText;
+  };
+
+  session.onerror = function(event) {
+
+    if (recognition !== session) return;
+
+    speechError = true;
+
+    $("status").innerText =
+      "Speech Error: " + event.error;
+
+    recognition = null;
+
+    try { session.abort(); } catch (e) {}
+
+    resetButtons();
+  };
+
+  session.onend = function() {
+
+    if (recognition !== session) return;
+
+    if (!speechError) {
+      $("status").innerText =
+        $("output").innerText.trim()
+        ? "✅ Reading completed"
+        : "No speech captured";
+    }
+
+    recognition = null;
+    resetButtons();
+  };
+
+  try {
+    session.start();
+  } catch (error) {
+    $("status").innerText = error.message;
+    recognition = null;
+    resetButtons();
+  }
+}
+
+function stopReading() {
+
+  if (!recognition || !active) return;
+
+  const session = recognition;
+
+  $("stop").disabled = true;
+  $("status").innerText = "Finishing reading...";
+
+  timer = setTimeout(function() {
+
+    if (recognition !== session) return;
+
+    recognition = null;
+
+    try { session.abort(); } catch (e) {}
+
+    $("status").innerText =
+      $("output").innerText.trim()
+      ? "Reading stopped. Available speech shown."
+      : "No speech captured";
+
+    resetButtons();
+
+  }, 4000);
+
+  try {
+    session.stop();
+  } catch (e) {
+    recognition = null;
+    resetButtons();
+    $("status").innerText = e.message;
+  }
+}
+
+</script>
+
+</body>
+</html>
