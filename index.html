@@ -607,6 +607,25 @@ function finishReading(error) {
       spoken: transcript
     };
     $("save").disabled = false;
+    $("saveStatus").textContent = "Saving result...";
+
+fetch("https://script.google.com/macros/s/AKfycbznddZNrnP_QYxt_chc-lUfPRrjXqMZyp2X87T-bmSamAnWZSjabb7JQHczSAud9mCE/exec", {
+    method: "POST",
+    headers: {
+        "Content-Type": "text/plain"
+    },
+    body: JSON.stringify(completedResult)
+})
+.then(response => response.json())
+.then(data => {
+    $("saveStatus").textContent = data.success
+        ? "✅ Result saved automatically!"
+        : "❌ Result not saved.";
+})
+.catch(() => {
+    $("saveStatus").textContent =
+        "Save not confirmed. Check Google Sheet.";
+});
   }
 
   $("status").innerText =
