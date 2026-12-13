@@ -155,7 +155,7 @@ body {background:#eef5ff;}
 
 <header>
 <img class="poster" src="mission-fluency-poster.jpg" alt="Mission Fluency — From Words to Wisdom. A Digital Reading Initiative. Designed and Developed by Sanjay Kirmara">
-<h1>MISSION FLUENCY</h1><p>From Words to Wisdom</p>
+<h1>MISSION FLUENCY</h1><p>From Words to Wisdom · Version 3.3</p>
 </header>
 
 <div class="container">
@@ -436,16 +436,17 @@ function openMicrophone(SR){
   };
   session.onresult=event=>{
     if(recognition!==session) return;
-    let all=[], confirmed=[];
+    // Each event is a snapshot, not a stream of new words.
+    const confirmed=[], interim=[];
     for(let i=0;i<event.results.length;i++){
       const tokens=words(event.results[i][0].transcript);
-      mergeSegment(all,tokens);
       if(event.results[i].isFinal) mergeSegment(confirmed,tokens);
+      else mergeSegment(interim,tokens);
     }
     sessionFinal=confirmed;
-    let combined=sessionBase.slice(), stable=sessionBase.slice();
-    mergeSegment(combined,all); mergeSegment(stable,confirmed);
-    transcript=combined.join(" "); finalSpeech=stable.join(" ");
+    const stable=sessionBase.slice(); mergeSegment(stable,confirmed);
+    const combined=stable.slice(); mergeSegment(combined,interim);
+    finalSpeech=stable.join(" "); transcript=combined.join(" ");
     $("output").textContent=transcript;
     calculateResult(Math.max(1,((stopTime||performance.now())-startTime)/1000));
   };
@@ -517,7 +518,9 @@ function finishReading(error) {
 
   const unconfirmed=!finalSpeech; transcript=finalSpeech || transcript; $("output").textContent=transcript;
   renderClock(seconds); const stats=calculateResult(seconds);
-  if (!error && !unconfirmed && !($("mode").value==="assessment" && seconds<59.5 && !stopTime && stats.coverage<100)) {
+  const unreliable=stats.correct<1 || stats.accuracy<40;
+  if(unreliable) $("saveStatus").textContent="Low recognition confidence — result not saved. Retry or ask teacher to review.";
+  if (!error && !unconfirmed && !unreliable && !($("mode").value==="assessment" && seconds<59.5 && !stopTime && stats.coverage<100)) {
     completedResult = {
       student: $("student").value.trim(),
       school: $("school").value.trim(),
@@ -537,7 +540,7 @@ function finishReading(error) {
   }
 
   $("status").innerText =
-    error ? error + " — Partial result" : unconfirmed ? "Speech not confirmed — retry; result not saved" :
+    error ? error + " — Partial result" : unreliable ? "Recognition unreliable — retry" : unconfirmed ? "Speech not confirmed — retry; result not saved" :
     ($("mode").value==="assessment" && seconds<59.5 && !stopTime ? "Reading ended early by browser — retry if unfinished" : "✅ Reading completed");
 }
 
@@ -587,32 +590,36 @@ function renderClock(seconds){
 // Conservative local tracking: no global search or multi-line jumps.
 function mergeSegment(out,tokens){
  if(!tokens.length)return;
- // Some engines repeat a cumulative phrase in a new result slot.
- // Suppress exact overlapping phrases of at least three words.
+ // Replace cumulative snapshots; preserve short legitimate repetitions
+ // unless the incoming phrase clearly extends the previous snapshot.
  let overlap=0;
- for(let k=Math.min(out.length,tokens.length);k>=3;k--){
-   if(out.slice(-k).every((w,i)=>w===tokens[i])){overlap=k;break;}
+ for(let k=Math.min(out.length,tokens.length);k>=1;k--){
+   if(out.slice(-k).every((w,i)=>w===tokens[i]) && (k>=3 || (tokens.length>k && k===out.length))){overlap=k;break;}
  }
  out.push(...tokens.slice(overlap));
 }
 function align(expected,spoken){
- const n=expected.length,marks=Array(n).fill("");
- let end=0,correct=0,wrong=0,skipped=0,extra=0;
- for(let j=0;j<spoken.length && end<n;j++){
-   const w=spoken[j];
-   if(w===expected[end]){marks[end++]="correct";correct++;continue;}
-   // A mismatch cannot move the cursor unless the following spoken word
-   // confirms the immediately following expected word.
-   if(end+1<n && spoken[j+1]===expected[end+1]){
-     marks[end++]="wrong";wrong++;continue;
-   }
-   // Allow one skipped word only with two consecutive matching anchors.
-   if(end+2<n && w===expected[end+1] && spoken[j+1]===expected[end+2]){
-     marks[end++]="missing";skipped++;
-     marks[end++]="correct";correct++;continue;
-   }
-   extra++;
+ const n=expected.length,m=spoken.length;
+ // Semi-global edit alignment: unread suffix is free, but jumping ahead costs deletions.
+ const d=Array.from({length:m+1},()=>new Float64Array(n+1).fill(Infinity));
+ const path=Array.from({length:m+1},()=>new Uint8Array(n+1));
+ d[0][0]=0;
+ for(let i=1;i<=m;i++){d[i][0]=i;path[i][0]=2;}
+ for(let j=1;j<=n;j++){d[0][j]=j*1.15;path[0][j]=3;}
+ for(let i=1;i<=m;i++)for(let j=1;j<=Math.min(n,i+3);j++){
+   const match=spoken[i-1]===expected[j-1];
+   const diag=d[i-1][j-1]+(match?0:1);
+   const ins=j<=i+2?d[i-1][j]+1:Infinity;
+   const del=d[i][j-1]+1.15;
+   if(diag<=ins&&diag<=del){d[i][j]=diag;path[i][j]=1;}
+   else if(ins<=del){d[i][j]=ins;path[i][j]=2;}
+   else{d[i][j]=del;path[i][j]=3;}
  }
+ let end=0,best=d[m][0];
+ for(let j=1;j<=Math.min(n,m);j++){if(d[m][j]<best-1e-8){best=d[m][j];end=j;}}
+ let i=m,j=end,correct=0,wrong=0,skipped=0,extra=0;
+ const marks=Array(n).fill("");
+ while(i||j){const op=path[i][j];if(op===1){const ok=spoken[i-1]===expected[j-1];marks[j-1]=ok?"correct":"wrong";if(ok)correct++;else wrong++;i--;j--;}else if(op===3){marks[--j]="missing";skipped++;}else{extra++;i--;}}
  return {end,correct,wrong,skipped,extra,marks};
 }
 function calculateResult(seconds){
@@ -629,7 +636,7 @@ function calculateResult(seconds){
  if(reading&&a.end!==lastScroll&&spans[a.end]){lastScroll=a.end;const r=spans[a.end].getBoundingClientRect();if(r.bottom>innerHeight*.85||r.top<0)spans[a.end].scrollIntoView({block:"center",behavior:"smooth"});}
  $("analysis").textContent=seconds?$("liveStats").textContent:"Complete reading to view analysis.";
  $("feedback").textContent=seconds?(a.correct===0?"No reliable word match. Check language and microphone.":accuracy>=90?"Excellent reading match!": "Keep practising slowly and clearly.")+" Scores are estimates from speech recognition.":"Waiting for reading assessment.";
- return {cwpm,coverage};
+ return {cwpm,coverage,correct:a.correct,accuracy};
 }
 $("mode").onchange=()=>resetReading();
 ["className","language","level","passageNumber"].forEach(id => {
