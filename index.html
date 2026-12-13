@@ -305,6 +305,7 @@ let startTime = 0;
 let stopTime = 0;
 let timer = null;
 let stopTimer = null;
+let restartTimer=null, startupTimer=null, restarts=0, sessionBase=[], sessionFinal=[];
 
 function loadPassage() {
   const item = passages[$("language").value][$ ("className").value][Number($("level").value)][Number($("passageNumber").value)];
@@ -349,7 +350,7 @@ function resetReading() {
   reading = false;
 
   clearInterval(timer);
-  clearTimeout(stopTimer);
+  clearTimeout(stopTimer); clearTimeout(restartTimer); clearTimeout(startupTimer);
 
   if(old) {
     try { old.abort(); } catch(e) {}
@@ -406,101 +407,77 @@ function startReading() {
   resetReading();
 
   shareAllowed = $("consent").checked;
-  const session = new SR();
-
-  recognition = session;
-  reading = true;
-
-  session.lang = $("language").value;
-  session.continuous = true;
-  session.interimResults = true;
-  session.maxAlternatives = 1;
-
-  $("output").innerText = "";
-  $("status").innerText = "Starting microphone...";
-  $("start").disabled = true;
-  $("stop").disabled = false;
-
+  reading=true; restarts=0; sessionBase=[]; sessionFinal=[];
+  $("output").textContent="";
+  $("start").disabled=true; $("stop").disabled=false;
   lockFields(true);
-
-  session.onstart = function() {
-
-    if(recognition !== session) return;
-
-    if(!startTime) startTime = performance.now();
-
-    $("status").innerText = "🎤 Listening...";
-
-    timer = setInterval(function() {
-      const elapsed=(performance.now()-startTime)/1000;
-      renderClock(elapsed); calculateResult(Math.max(1,elapsed));
-      if($("mode").value==="assessment" && elapsed>=60) stopReading(true);
-    },200);
+  openMicrophone(SR);
+}
+function openMicrophone(SR){
+  if(!reading || stopTime) return;
+  const session=new SR(); recognition=session;
+  sessionFinal=[];
+  session.lang=$("language").value; session.continuous=true;
+  session.interimResults=true; session.maxAlternatives=1;
+  $("status").textContent=restarts?"Reconnecting microphone — wait for Listening...":"Starting microphone...";
+  startupTimer=setTimeout(()=>{if(recognition===session) finishReading("Microphone connection timed out");},8000);
+  session.onstart=()=>{
+    if(recognition!==session) return;
+    clearTimeout(startupTimer);
+    if(!startTime){
+      startTime=performance.now();
+      timer=setInterval(()=>{
+        const elapsed=(performance.now()-startTime)/1000;
+        renderClock(elapsed); calculateResult(Math.max(1,elapsed));
+        if($("mode").value==="assessment" && elapsed>=60) stopReading(true);
+      },100);
+    }
+    $("status").textContent="🎤 Listening...";
   };
-
-  session.onresult = function(event) {
-
-    if(recognition !== session) return;
-
-    // Rebuild indexed results, never append a revised interim result.
+  session.onresult=event=>{
+    if(recognition!==session) return;
     let all=[], confirmed=[];
     for(let i=0;i<event.results.length;i++){
       const tokens=words(event.results[i][0].transcript);
       mergeSegment(all,tokens);
       if(event.results[i].isFinal) mergeSegment(confirmed,tokens);
     }
-    transcript=all.join(" "); finalSpeech=confirmed.join(" ");
+    sessionFinal=confirmed;
+    let combined=sessionBase.slice(), stable=sessionBase.slice();
+    mergeSegment(combined,all); mergeSegment(stable,confirmed);
+    transcript=combined.join(" "); finalSpeech=stable.join(" ");
     $("output").textContent=transcript;
-    calculateResult(Math.max(1,((stopTime || performance.now())-startTime)/1000));
+    calculateResult(Math.max(1,((stopTime||performance.now())-startTime)/1000));
   };
-
-  session.onerror = function(event) {
-
-    if(recognition !== session) return;
-
-    finishReading("Speech error: " + event.error);
+  session.onerror=event=>{
+    if(recognition!==session) return;
+    if(event.error==="no-speech" && !stopTime) return;
+    finishReading("Speech error: "+event.error);
   };
-
-  session.onend = function() {
-
-    if(recognition !== session) return;
-
-    finishReading();
+  session.onend=()=>{
+    if(recognition!==session) return;
+    clearTimeout(startupTimer);
+    mergeSegment(sessionBase,sessionFinal);
+    finalSpeech=sessionBase.join(" "); transcript=finalSpeech;
+    $("output").textContent=transcript;
+    recognition=null;
+    if(stopTime){finishReading();return;}
+    if(!startTime || ++restarts>20){finishReading("Microphone repeatedly disconnected");return;}
+    $("status").textContent="Reconnecting microphone — wait for Listening...";
+    restartTimer=setTimeout(()=>openMicrophone(SR),250);
   };
-
-  try {
-    session.start();
-  } catch(error) {
-    finishReading(error.message);
-  }
+  try{session.start();}catch(e){finishReading(e.message);}
 }
-
-function stopReading(auto=false) {
-
-  if(!recognition || !reading || stopTime) return;
-
-  const session = recognition;
-
-  stopTime = auto ? startTime+60000 : performance.now();
-
-  clearInterval(timer);
-
-  $("status").innerText = "Finishing reading...";
-  $("stop").disabled = true;
-
-  stopTimer = setTimeout(function() {
-
-    if(recognition !== session) return;
-
-    finishReading();
-
-  },3000);
-
-  try {
-    session.stop();
-  } catch(error) {
-    finishReading(error.message);
-  }
+function stopReading(auto=false){
+  if(!reading || stopTime) return;
+  if(!startTime){finishReading("Reading stopped before microphone started");return;}
+  stopTime=auto?startTime+60000:performance.now();
+  clearInterval(timer); clearTimeout(restartTimer); clearTimeout(startupTimer);
+  $("status").textContent="Finishing reading..."; $("stop").disabled=true;
+  const session=recognition;
+  if(!session){finishReading();return;}
+  stopTimer=setTimeout(()=>finishReading("Speech finalisation timed out"),3000);
+  try{session.stop();}catch(e){finishReading(e.message);}
 }
 
 function finishReading(error) {
@@ -513,7 +490,7 @@ function finishReading(error) {
   reading = false;
 
   clearInterval(timer);
-  clearTimeout(stopTimer);
+  clearTimeout(stopTimer); clearTimeout(restartTimer); clearTimeout(startupTimer);
 
   if(old) {
     try { old.abort(); } catch(e) {}
@@ -671,4 +648,5 @@ loadPassage(); resetReading();
 
 </body>
 </html>
-<!-- Mission Fluency Version 3.1 -->
+
+<!-- Mission Fluency Version 3.2 -->
