@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KV Reading Lab 2.0</title>
+<title>MISSION FLUENCY | From Words to Wisdom</title>
 
 <style>
 * { box-sizing: border-box; }
@@ -140,16 +140,22 @@ footer {
   .number { font-size: 28px; }
   #passage { font-size: 21px; }
 }
+header {padding: 16px; background: #123b78;}
+.poster {display:block;width:100%;max-width:900px;height:auto;margin:0 auto 12px;border-radius:16px;}
+body {background:#eef5ff;}
+.card {border:1px solid #dbe5f4;}
+#saveStatus {padding:10px;overflow-wrap:anywhere;}
+#retry {background:#155e75;}
+#consent {width:auto;}
+.notice {font-size:14px;line-height:1.5;color:#475569;}
 </style>
 </head>
 
 <body>
 
 <header>
-<h1>📚 KV READING LAB</h1>
-<h3>KENDRIYA VIDYALAYA</h3>
-<p>Digital Reading Fluency Assessment</p>
-<p>पठन कौशल मूल्यांकन | Version 2.0</p>
+<img class="poster" src="mission-fluency-poster.jpg" alt="Mission Fluency — From Words to Wisdom. A Digital Reading Initiative. Designed and Developed by Sanjay Kirmara">
+<h1>MISSION FLUENCY</h1><p>From Words to Wisdom</p>
 </header>
 
 <div class="container">
@@ -160,8 +166,11 @@ footer {
 <div class="grid">
 
 <div>
-<label>Student Code / विद्यार्थी कोड</label>
-<input id="student" placeholder="Enter student code (e.g. TEST01)">
+<label>Student Name / विद्यार्थी का नाम</label>
+<input id="student" maxlength="80" placeholder="First name or nickname / प्रथम नाम">
+</div>
+<div><label for="school">School Name / विद्यालय का नाम</label><input id="school" maxlength="150" placeholder="Enter school name"></div>
+<div><label for="section">Section / वर्ग (Optional)</label><input id="section" maxlength="10" placeholder="A, B, C ...">
 </div>
 
 <div>
@@ -203,6 +212,8 @@ footer {
 </div>
 
 <div class="card buttons">
+<p class="notice">Speech recognition may send audio to your browser's speech service. If you choose to share, your entered details, transcript and estimated scores will be sent to the platform operator's private spreadsheet. Use a nickname or first name only. Children should share only with parent or school permission. Practice is available without sharing. / अभ्यास बिना डेटा भेजे भी कर सकते हैं।</p>
+<label><input type="checkbox" id="consent"> Share this reading result automatically (with permission) / परिणाम साझा करें</label>
 
 <button id="start" onclick="startReading()">
 🎤 Start Reading
@@ -217,6 +228,7 @@ footer {
 </button>
 
 <button id="save" onclick="copyReadingResult()" disabled>💾 Copy Result for Teacher</button>
+<button id="retry" onclick="submitResult()" disabled>Retry Save</button>
 <div id="saveStatus" role="status"></div>
 <div id="status">Ready to start reading</div>
 
@@ -272,7 +284,7 @@ Your spoken words will appear here.
 </div>
 
 <footer>
-KV Reading Lab | Digital Learning Initiative
+MISSION FLUENCY · A Digital Reading Initiative<br>Designed and Developed by Sanjay Kirmara
 </footer>
 
 <script>
@@ -352,6 +364,9 @@ const passages = {
 };
 
 let completedResult = null;
+let saving = false;
+let saved = false;
+let shareAllowed = false;
 let recognition = null;
 let reading = false;
 let transcript = "";
@@ -377,12 +392,16 @@ function words(text) {
 }
 
 function lockFields(value) {
-  ["student","className","language","level"]
+  ["student","school","section","className","language","level","consent"]
   .forEach(id => $(id).disabled = value);
 }
 
 function resetReading() {
+  if (saving) return;
   completedResult = null;
+  saved = false;
+  shareAllowed = false;
+  $("retry").disabled = true;
   $("save").disabled = true;
   $("saveStatus").textContent = "";
 
@@ -417,13 +436,14 @@ function resetReading() {
 
 async function copyReadingResult() {
   if (!completedResult) return;
+  if (!shareAllowed && !confirm("Copy this result for your teacher? Share only with permission.")) return;
   if (!completedResult.student) {
-    $("saveStatus").textContent = "Enter a student code before starting a new reading.";
+    $("saveStatus").textContent = "Enter a student name before starting a new reading.";
     return;
   }
   try {
     await navigator.clipboard.writeText(JSON.stringify(completedResult));
-    $("saveStatus").textContent = "Copied. Paste into the private Teacher Save page. Not yet saved to Google Sheet.";
+    $("saveStatus").textContent = "Copied. Share only with your teacher. Copying does not itself save a result.";
   } catch (e) {
     $("saveStatus").textContent = "Clipboard unavailable. Open the site directly in Chrome and retry.";
   }
@@ -431,8 +451,8 @@ async function copyReadingResult() {
 
 function startReading() {
 
-  if(reading) return;
-  if (!$("student").value.trim()) { $("status").textContent = "Enter a student code first."; return; }
+  if(reading || saving) return;
+  if (!$("student").value.trim() || !$("school").value.trim()) { $("status").textContent = "Enter student and school name first."; return; }
 
   const SR = window.SpeechRecognition ||
              window.webkitSpeechRecognition;
@@ -445,6 +465,7 @@ function startReading() {
 
   resetReading();
 
+  shareAllowed = $("consent").checked;
   const session = new SR();
 
   recognition = session;
@@ -598,6 +619,9 @@ function finishReading(error) {
   if (!error) {
     completedResult = {
       student: $("student").value.trim(),
+      school: $("school").value.trim(),
+      section: $("section").value.trim(),
+      level: $("level").selectedOptions[0].text,
       className: $("className").selectedOptions[0].text,
       language: $("language").selectedOptions[0].text,
       passage: $("passage").innerText,
@@ -607,30 +631,50 @@ function finishReading(error) {
       spoken: transcript
     };
     $("save").disabled = false;
-    $("saveStatus").textContent = "Saving result...";
-
-fetch("https://script.google.com/macros/s/AKfycbznddZNrnP_QYxt_chc-lUfPRrjXqMZyp2X87T-bmSamAnWZSjabb7JQHczSAud9mCE/exec", {
-    method: "POST",
-    headers: {
-        "Content-Type": "text/plain"
-    },
-    body: JSON.stringify(completedResult)
-})
-.then(response => response.json())
-.then(data => {
-    $("saveStatus").textContent = data.success
-        ? "✅ Result saved automatically!"
-        : "❌ Result not saved.";
-})
-.catch(() => {
-    $("saveStatus").textContent =
-        "Save not confirmed. Check Google Sheet.";
-});
+    if (shareAllowed) submitResult();
+    else $("saveStatus").textContent = "Practice only — result not sent.";
   }
 
   $("status").innerText =
     error ? error + " — Partial result" :
     "✅ Reading completed";
+}
+
+// The API remains private until the owner completes deployment testing.
+const API_URL = "https://script.google.com/macros/s/AKfycbxIhziYEwkpHFbsPHIF6LZlc3HX79ciTOO2Fi2bchdf0yooel1yrmzY_rqtqe_-aAc/exec";
+async function submitResult() {
+  if (!completedResult || saving || saved || !shareAllowed) return;
+  saving = true;
+  $("retry").disabled = true;
+  $("start").disabled = true;
+  $("reset").disabled = true;
+  lockFields(true);
+  $("saveStatus").textContent = "Saving result...";
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25000);
+  try {
+    const response = await fetch(API_URL, {
+      method: "POST", headers: {"Content-Type":"text/plain"},
+      body: JSON.stringify(completedResult), signal: controller.signal
+    });
+    if (!response.ok) throw new Error("HTTP error");
+    const data = await response.json();
+    if (data.success === true) {
+      saved = true;
+      $("saveStatus").textContent = "Result saved successfully!";
+    } else {
+      $("saveStatus").textContent = "Result not saved. Please contact your teacher.";
+    }
+  } catch (e) {
+    $("saveStatus").textContent = "Save not confirmed. Ask your teacher to check the sheet before retrying.";
+  } finally {
+    clearTimeout(timeout);
+    saving = false;
+    $("retry").disabled = saved;
+    $("start").disabled = false;
+    $("reset").disabled = false;
+    lockFields(false);
+  }
 }
 
 function calculateResult(seconds) {
