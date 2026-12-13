@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MISSION FLUENCY | From Words to Wisdom</title>
+<title>MISSION FLUENCY 3.1 | From Words to Wisdom</title>
 
 <style>
 * { box-sizing: border-box; }
@@ -318,7 +318,7 @@ function changePassage(random) {
   if (reading || saving) return;
   const old = Number($("passageNumber").value);
   $("passageNumber").value = (old + (random ? 1 + Math.floor(Math.random()*9) : 1)) % 10;
-  resetReading(); loadPassage();
+  resetReading(); loadPassage(); calculateResult(0);
 }
 
 function words(text) {
@@ -442,15 +442,16 @@ function startReading() {
 
     if(recognition !== session) return;
 
-    // Rebuild from indexed results; interim results replace rather than append.
-    let parts=[], finals=[];
+    // Rebuild indexed results, never append a revised interim result.
+    let all=[], confirmed=[];
     for(let i=0;i<event.results.length;i++){
-      const t=event.results[i][0].transcript.trim();
-      if(t){parts.push(t); if(event.results[i].isFinal) finals.push(t);}
+      const tokens=words(event.results[i][0].transcript);
+      mergeSegment(all,tokens);
+      if(event.results[i].isFinal) mergeSegment(confirmed,tokens);
     }
-    transcript=parts.join(" "); finalSpeech=finals.join(" ");
+    transcript=all.join(" "); finalSpeech=confirmed.join(" ");
     $("output").textContent=transcript;
-    calculateResult(Math.max(1,(performance.now()-startTime)/1000));
+    calculateResult(Math.max(1,((stopTime || performance.now())-startTime)/1000));
   };
 
   session.onerror = function(event) {
@@ -537,9 +538,9 @@ function finishReading(error) {
 
   $("duration").innerText = Math.round(seconds);
 
-  transcript=finalSpeech || transcript; $("output").textContent=transcript;
+  const unconfirmed=!finalSpeech; transcript=finalSpeech || transcript; $("output").textContent=transcript;
   renderClock(seconds); const stats=calculateResult(seconds);
-  if (!error && !($("mode").value==="assessment" && seconds<59.5 && !stopTime && stats.coverage<100)) {
+  if (!error && !unconfirmed && !($("mode").value==="assessment" && seconds<59.5 && !stopTime && stats.coverage<100)) {
     completedResult = {
       student: $("student").value.trim(),
       school: $("school").value.trim(),
@@ -559,7 +560,7 @@ function finishReading(error) {
   }
 
   $("status").innerText =
-    error ? error + " — Partial result" :
+    error ? error + " — Partial result" : unconfirmed ? "Speech not confirmed — retry; result not saved" :
     ($("mode").value==="assessment" && seconds<59.5 && !stopTime ? "Reading ended early by browser — retry if unfinished" : "✅ Reading completed");
 }
 
@@ -606,20 +607,34 @@ function renderClock(seconds){
  $("clock").textContent=String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0");
  $("duration").textContent=Math.round(seconds);
 }
-// Prefix edit alignment: unread suffix is not an error. Insertions do not increase passage speed.
+// Conservative local tracking: no global search or multi-line jumps.
+function mergeSegment(out,tokens){
+ if(!tokens.length)return;
+ // Some engines repeat a cumulative phrase in a new result slot.
+ // Suppress exact overlapping phrases of at least three words.
+ let overlap=0;
+ for(let k=Math.min(out.length,tokens.length);k>=3;k--){
+   if(out.slice(-k).every((w,i)=>w===tokens[i])){overlap=k;break;}
+ }
+ out.push(...tokens.slice(overlap));
+}
 function align(expected,spoken){
- const n=expected.length,m=spoken.length;
- const dp=Array.from({length:n+1},()=>new Uint32Array(m+1));
- for(let i=0;i<=n;i++)dp[i][0]=i;
- for(let j=0;j<=m;j++)dp[0][j]=j;
- for(let i=1;i<=n;i++)for(let j=1;j<=m;j++)dp[i][j]=Math.min(dp[i-1][j]+1,dp[i][j-1]+1,dp[i-1][j-1]+(expected[i-1]===spoken[j-1]?0:1));
- let end=0; for(let i=1;i<=n;i++)if(dp[i][m]<dp[end][m])end=i;
- let i=end,j=m,correct=0,wrong=0,skipped=0,extra=0,marks=Array(n).fill("");
- while(i||j){
-  if(i&&j&&expected[i-1]===spoken[j-1]&&dp[i][j]===dp[i-1][j-1]){marks[--i]="correct";j--;correct++;}
-  else if(i&&j&&dp[i][j]===dp[i-1][j-1]+1){marks[--i]="wrong";j--;wrong++;}
-  else if(i&&dp[i][j]===dp[i-1][j]+1){marks[--i]="missing";skipped++;}
-  else {j--;extra++;}
+ const n=expected.length,marks=Array(n).fill("");
+ let end=0,correct=0,wrong=0,skipped=0,extra=0;
+ for(let j=0;j<spoken.length && end<n;j++){
+   const w=spoken[j];
+   if(w===expected[end]){marks[end++]="correct";correct++;continue;}
+   // A mismatch cannot move the cursor unless the following spoken word
+   // confirms the immediately following expected word.
+   if(end+1<n && spoken[j+1]===expected[end+1]){
+     marks[end++]="wrong";wrong++;continue;
+   }
+   // Allow one skipped word only with two consecutive matching anchors.
+   if(end+2<n && w===expected[end+1] && spoken[j+1]===expected[end+2]){
+     marks[end++]="missing";skipped++;
+     marks[end++]="correct";correct++;continue;
+   }
+   extra++;
  }
  return {end,correct,wrong,skipped,extra,marks};
 }
@@ -627,7 +642,8 @@ function calculateResult(seconds){
  const spoken=words(transcript).slice(0,2000), a=align(expected,spoken);
  const attempted=a.correct+a.wrong;
  const accuracy=a.end+a.extra?Math.round(100*a.correct/(a.end+a.extra)):0;
- const wpm=seconds?Math.round(attempted*60/seconds):0, cwpm=seconds?Math.round(a.correct*60/seconds):0;
+ const showRate=seconds>0 && (!reading || seconds>=5);
+ const wpm=showRate?Math.round(attempted*60/seconds):0, cwpm=showRate?Math.round(a.correct*60/seconds):0;
  const coverage=expected.length?Math.round(100*a.end/expected.length):0;
  $("wpm").textContent=wpm; $("accuracy").textContent=accuracy+"%";
  $("progress").value=coverage;
@@ -644,7 +660,7 @@ $("mode").onchange=()=>resetReading();
   $(id).onchange = function() {
     if (id !== "passageNumber") $("passageNumber").value = "0";
     resetReading();
-    loadPassage();
+    loadPassage(); calculateResult(0);
   };
 
 });
