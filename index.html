@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MISSION FLUENCY 3.1 | From Words to Wisdom</title>
+<title>MISSION FLUENCY 4.2 | From Words to Wisdom</title>
 
 <style>
 * { box-sizing: border-box; }
@@ -148,17 +148,22 @@ body {background:#eef5ff;}
 #retry {background:#155e75;}
 #consent {width:auto;}
 .notice {font-size:14px;line-height:1.5;color:#475569;}
-      #clock{font-size:36px;font-weight:bold;color:#1565c0;text-align:center;} progress{width:100%;height:18px;} #liveStats{line-height:1.8;} </style>
+      #clock{font-size:36px;font-weight:bold;color:#1565c0;text-align:center;} progress{width:100%;height:18px;} #liveStats{line-height:1.8;} 
+[hidden]{display:none!important}.modeChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.modeChoice{display:block;border:2px solid transparent;border-radius:14px;padding:16px;cursor:pointer;line-height:1.5}.modeChoice input{width:auto;margin-right:6px;accent-color:#123b78}.modeChoice small{display:block;font-weight:normal;margin-top:6px}.modeChoice:has(input:checked){border-color:#123b78;box-shadow:0 0 0 2px #123b7820}.assessChoice{background:#e0efff;color:#123b78}.recordChoice{background:#dcfce7;color:#166534}#clearAudio{background:#b91c1c}#clearAudio:disabled{opacity:.5}#liveStats{display:none!important}@media(max-width:480px){.modeChoices{grid-template-columns:1fr}}
+</style>
 </head>
 
 <body>
 
 <header>
 <img class="poster" src="mission-fluency-poster.jpg" alt="Mission Fluency — From Words to Wisdom. A Digital Reading Initiative. Designed and Developed by Sanjay Kirmara">
-<h1>MISSION FLUENCY</h1><p>From Words to Wisdom · Version 3.3</p>
+<h1>MISSION FLUENCY</h1><p>From Words to Wisdom · Version 4.2 · Read, Listen & Improve</p>
 </header>
 
 <div class="container">
+<div class="card"><h2>Choose your activity / गतिविधि चुनें</h2><div class="modeChoices" role="group" aria-label="Reading activity">
+<label class="modeChoice assessChoice"><input type="radio" name="activity" id="assessChoice" checked> 📊 Reading Assessment<small>Reading speed, estimated accuracy and feedback / पठन मूल्यांकन</small></label>
+<label class="modeChoice recordChoice"><input type="radio" name="activity" id="recordConsent"> 🎙 Record &amp; Listen<small>Listen to your own voice / अपनी आवाज सुनें · no scores</small></label></div></div>
 
 <div class="card">
 <h2>👨‍🎓 Student Details</h2>
@@ -206,17 +211,17 @@ body {background:#eef5ff;}
 
 <div class="card">
 <h2>📖 Reading Passage</h2>
-<label for="passageNumber">Passage / अनुच्छेद</label><select id="passageNumber"><option value="0">Passage 1</option><option value="1">Passage 2</option><option value="2">Passage 3</option><option value="3">Passage 4</option><option value="4">Passage 5</option><option value="5">Passage 6</option><option value="6">Passage 7</option><option value="7">Passage 8</option><option value="8">Passage 9</option><option value="9">Passage 10</option></select><div class="buttons"><button id="nextPassage" style="background:#1565c0" onclick="changePassage(false)">Next Passage</button><button id="randomPassage" style="background:#7b1fa2" onclick="changePassage(true)">Random Passage</button></div><h3 id="passageTitle"></h3><p id="wordCount"></p><label for="mode">Reading Mode</label><select id="mode"><option value="assessment">60 Second Assessment</option><option value="practice">Practice — no time limit</option></select><div id="clock" role="timer">01:00</div><progress id="progress" value="0" max="100"></progress><p id="liveStats">Ready</p><div id="passage"></div>
+<label for="passageNumber">Passage / अनुच्छेद</label><select id="passageNumber"><option value="0">Passage 1</option><option value="1">Passage 2</option><option value="2">Passage 3</option><option value="3">Passage 4</option><option value="4">Passage 5</option><option value="5">Passage 6</option><option value="6">Passage 7</option><option value="7">Passage 8</option><option value="8">Passage 9</option><option value="9">Passage 10</option></select><div class="buttons"><button id="nextPassage" style="background:#1565c0" onclick="changePassage(false)">Next Passage</button><button id="randomPassage" style="background:#7b1fa2" onclick="changePassage(true)">Random Passage</button></div><h3 id="passageTitle"></h3><p id="wordCount"></p><label for="mode" id="modeLabel">Reading Mode</label><select id="mode"><option value="assessment">60 Second Assessment</option><option value="practice">Practice — no time limit</option></select><div id="clock" role="timer">01:00</div><progress id="progress" value="0" max="100"></progress><p id="liveStats">Ready</p><div id="passage"></div>
 <p>Read the passage aloud clearly.</p>
 <p>अनुच्छेद को स्पष्ट आवाज में पढ़ें।</p>
 </div>
 
 <div class="card buttons">
-<p class="notice">Speech recognition may send audio to your browser's speech service. If you choose to share, your entered details, transcript and estimated scores will be sent to the platform operator's private spreadsheet. Use a nickname or first name only. Children should share only with parent or school permission. Practice is available without sharing. / अभ्यास बिना डेटा भेजे भी कर सकते हैं।</p>
-<label><input type="checkbox" id="consent"> Share this reading result automatically (with permission) / परिणाम साझा करें</label>
+<p class="notice" id="assessmentNotice">Speech recognition may send audio to your browser's speech service. If you choose to share, your entered details, transcript and estimated scores will be sent to the platform operator's private spreadsheet. Use a nickname or first name only. Children should share only with parent or school permission. Practice is available without sharing. / अभ्यास बिना डेटा भेजे भी कर सकते हैं।</p>
+<label id="shareLabel"><input type="checkbox" id="consent"> Share this reading result automatically (with permission) / परिणाम साझा करें</label>
 
-<label><input type="checkbox" id="recordConsent"> Record & Listen only / केवल रिकॉर्ड करें और सुनें (no assessment)</label>
-<p class="notice">Record & Listen mode does not calculate scores or share results. Playback recording stays in this page memory and is not uploaded by this app. Browser speech recognition may still use an online speech service. Record only with permission.</p>
+
+<p class="notice" id="recordNotice">Record & Listen mode does not calculate scores or share results. Playback recording stays in this page memory and is not uploaded by this app. Browser speech recognition may still use an online speech service. Record only with permission.</p>
 <button id="start" onclick="startReading()">
 🎤 Start Reading
 </button>
@@ -236,14 +241,13 @@ body {background:#eef5ff;}
 
 </div>
 
-<div class="card">
-
+<div class="card" id="audioCard" hidden>
 <h2>🎧 Listen to Your Reading / अपनी आवाज सुनें</h2>
 <audio id="playback" controls preload="metadata" style="width:100%" hidden></audio>
 <p id="audioStatus" role="status">Select Record & Listen before starting.</p>
 <button id="clearAudio" type="button" disabled onclick="clearRecording()">Clear Recording / रिकॉर्डिंग हटाएँ</button>
 </div>
-<div class="card">
+<div class="card" id="performanceCard" hidden>
 <h2>📊 Reading Performance</h2>
 
 <div class="metrics">
@@ -269,19 +273,19 @@ Seconds
 </div>
 </div>
 
-<div class="card">
+<div class="card" id="speechCard" hidden>
 <h2>📝 Recognised Speech</h2>
 <div id="output">
 Your spoken words will appear here.
 </div>
 </div>
 
-<div class="card">
+<div class="card" id="analysisCard" hidden>
 <h2>🎯 Word Analysis</h2>
 <div id="analysis">Complete reading to view analysis.</div>
 </div>
 
-<div class="card">
+<div class="card" id="feedbackCard" hidden>
 <h2>🏆 Reading Feedback</h2>
 <div id="feedback">Waiting for reading assessment.</div>
 </div>
@@ -377,10 +381,18 @@ function words(text) {
 }
 
 function lockFields(value) {
-  ["student","school","section","className","language","level","consent","recordConsent","passageNumber","nextPassage","randomPassage","mode"]
+  ["student","school","section","className","language","level","consent","recordConsent","assessChoice","passageNumber","nextPassage","randomPassage","mode"]
   .forEach(id => $(id).disabled = value);
 }
 
+function updateActivityUI(done=false){
+ const rec=$("recordConsent").checked;
+ $("audioCard").hidden=!rec;
+ for(const id of ["performanceCard","speechCard","analysisCard"]) $(id).hidden=rec||!done;
+ $("feedbackCard").hidden=!done;
+ for(const id of ["assessmentNotice","shareLabel","save","retry","saveStatus"]) $(id).hidden=rec;
+ $("recordNotice").hidden=!rec; $("modeLabel").hidden=rec; $("mode").hidden=rec;
+}
 function resetReading() {
   if (saving) return;
   clearRecording();
@@ -418,7 +430,7 @@ function resetReading() {
   $("stop").disabled = true;
 
   lockFields(false);
-  finalSpeech=""; lastScroll=-1; renderClock(0); calculateResult(0);
+  finalSpeech=""; lastScroll=-1; renderClock(0); calculateResult(0); updateActivityUI();
 }
 
 async function copyReadingResult() {
@@ -439,7 +451,7 @@ async function copyReadingResult() {
 async function startReading() {
 
   if(reading || saving) return;
-  if (!$("student").value.trim() || !$("school").value.trim()) { $("status").textContent = "Enter student and school name first."; return; }
+  if (!$("recordConsent").checked && (!$("student").value.trim() || !$("school").value.trim())) { $("status").textContent = "Enter student and school name first."; return; }
 
   const SR = window.SpeechRecognition ||
              window.webkitSpeechRecognition;
@@ -518,7 +530,7 @@ function openMicrophone(SR){
 }
 function stopReading(auto=false){
   if(!reading || stopTime) return;
-  if(recordOnly){const seconds=startTime?(performance.now()-startTime)/1000:0; ++audioRun; stopLocalAudio(true); reading=false;clearInterval(timer);lockFields(false);$("start").disabled=false;$("stop").disabled=true;renderClock(seconds);$("wpm").textContent="—";$("accuracy").textContent="—";$("status").textContent="Recording finished — no assessment";$("feedback").textContent="Listen to your recording and practise again.";return;}
+  if(recordOnly){const seconds=startTime?(performance.now()-startTime)/1000:0; ++audioRun; stopLocalAudio(true); reading=false;clearInterval(timer);lockFields(false);$("start").disabled=false;$("stop").disabled=true;renderClock(seconds);$("wpm").textContent="—";$("accuracy").textContent="—";$("status").textContent="Recording finished — no assessment";$("feedback").textContent="🌟 Well done for practising! Listen to your voice and try again. / अपनी आवाज सुनें और फिर अभ्यास करें।";updateActivityUI(true);return;}
   if(!startTime){finishReading("Reading stopped before microphone started");return;}
   stopLocalAudio();
   stopTime=auto?startTime+60000:performance.now();
@@ -551,6 +563,7 @@ function finishReading(error) {
   $("stop").disabled = true;
 
   lockFields(false);
+  updateActivityUI(true);
 
   if(!transcript || !startTime) {
 
@@ -632,7 +645,7 @@ async function submitResult() {
 }
 
 function renderClock(seconds){
- const assessment=$("mode").value==="assessment";
+ const assessment=$("recordConsent").checked || $("mode").value==="assessment";
  const t=assessment?Math.max(0,60-Math.floor(seconds)):Math.floor(seconds);
  $("clock").textContent=String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0");
  $("duration").textContent=Math.round(seconds);
@@ -684,7 +697,7 @@ function calculateResult(seconds){
  $("liveStats").hidden=reading || !seconds;
  $("liveStats").textContent=`CWPM: ${cwpm} | Correct: ${a.correct} | Incorrect: ${a.wrong} | Skipped: ${a.skipped} | Extra: ${a.extra} | Remaining: ${expected.length-a.end} | Coverage: ${coverage}%`;
  $("analysis").textContent=seconds && !reading?$("liveStats").textContent:"Complete reading to view analysis.";
- $("feedback").textContent=seconds?(a.correct===0?"No reliable word match. Check language and microphone.":accuracy>=90?"Excellent reading match!": "Keep practising slowly and clearly.")+" Scores are estimates from speech recognition.":"Waiting for reading assessment.";
+ $("feedback").textContent=seconds?(a.correct===0?"No reliable word match. Check language and microphone.":accuracy>=90?"🌟 Excellent effort! Keep reading.": "👏 Well done for practising! Read again at your own pace.")+" Scores are estimates from speech recognition.":"Waiting for reading assessment.";
  return {cwpm,coverage,correct:a.correct,accuracy};
 }
 $("mode").onchange=()=>resetReading();
@@ -698,7 +711,7 @@ $("mode").onchange=()=>resetReading();
 
 });
 
-$("recordConsent").onchange=()=>{if($("recordConsent").checked)$("consent").checked=false;};
+$("recordConsent").onchange=$("assessChoice").onchange=()=>{if($("recordConsent").checked)$("consent").checked=false;resetReading();};
 loadPassage(); resetReading();
 
 </script>
@@ -706,4 +719,4 @@ loadPassage(); resetReading();
 </body>
 </html>
 
-<!-- Mission Fluency Version 4.1 -->
+<!-- Mission Fluency Version 4.2 -->
