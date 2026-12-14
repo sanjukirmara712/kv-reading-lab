@@ -206,7 +206,7 @@ body {background:#eef5ff;}
 
 <div class="card">
 <h2>📖 Reading Passage</h2>
-<label for="passageNumber">Passage / अनुच्छेद</label><select id="passageNumber"><option value="0">Passage 1</option><option value="1">Passage 2</option><option value="2">Passage 3</option><option value="3">Passage 4</option><option value="4">Passage 5</option><option value="5">Passage 6</option><option value="6">Passage 7</option><option value="7">Passage 8</option><option value="8">Passage 9</option><option value="9">Passage 10</option></select><div class="buttons"><button id="nextPassage" style="background:#1565c0" onclick="changePassage(false)">Next Passage</button><button id="randomPassage" style="background:#7b1fa2" onclick="changePassage(true)">Random Passage</button></div><h3 id="passageTitle"></h3><p id="wordCount"></p><label for="mode">Reading Mode</label><select id="mode"><option value="assessment">60 Second Assessment</option><option value="practice">Practice — no time limit</option></select><div id="clock" role="timer">01:00</div><progress id="progress" value="0" max="100"></progress><p id="liveStats">Ready</p><div id="passage"></div><p class="notice">Green: matched · Red: mismatch · Grey: skipped · Yellow: next. Live highlights are provisional and may change.</p>
+<label for="passageNumber">Passage / अनुच्छेद</label><select id="passageNumber"><option value="0">Passage 1</option><option value="1">Passage 2</option><option value="2">Passage 3</option><option value="3">Passage 4</option><option value="4">Passage 5</option><option value="5">Passage 6</option><option value="6">Passage 7</option><option value="7">Passage 8</option><option value="8">Passage 9</option><option value="9">Passage 10</option></select><div class="buttons"><button id="nextPassage" style="background:#1565c0" onclick="changePassage(false)">Next Passage</button><button id="randomPassage" style="background:#7b1fa2" onclick="changePassage(true)">Random Passage</button></div><h3 id="passageTitle"></h3><p id="wordCount"></p><label for="mode">Reading Mode</label><select id="mode"><option value="assessment">60 Second Assessment</option><option value="practice">Practice — no time limit</option></select><div id="clock" role="timer">01:00</div><progress id="progress" value="0" max="100"></progress><p id="liveStats">Ready</p><div id="passage"></div>
 <p>Read the passage aloud clearly.</p>
 <p>अनुच्छेद को स्पष्ट आवाज में पढ़ें।</p>
 </div>
@@ -215,8 +215,8 @@ body {background:#eef5ff;}
 <p class="notice">Speech recognition may send audio to your browser's speech service. If you choose to share, your entered details, transcript and estimated scores will be sent to the platform operator's private spreadsheet. Use a nickname or first name only. Children should share only with parent or school permission. Practice is available without sharing. / अभ्यास बिना डेटा भेजे भी कर सकते हैं।</p>
 <label><input type="checkbox" id="consent"> Share this reading result automatically (with permission) / परिणाम साझा करें</label>
 
-<label><input type="checkbox" id="recordConsent"> Record my voice for local playback / अपनी आवाज रिकॉर्ड करें (optional)</label>
-<p class="notice">Playback recording stays in this page memory and is not uploaded by this app. Browser speech recognition may still use an online speech service. Record only with permission.</p>
+<label><input type="checkbox" id="recordConsent"> Record & Listen only / केवल रिकॉर्ड करें और सुनें (no assessment)</label>
+<p class="notice">Record & Listen mode does not calculate scores or share results. Playback recording stays in this page memory and is not uploaded by this app. Browser speech recognition may still use an online speech service. Record only with permission.</p>
 <button id="start" onclick="startReading()">
 🎤 Start Reading
 </button>
@@ -240,7 +240,7 @@ body {background:#eef5ff;}
 
 <h2>🎧 Listen to Your Reading / अपनी आवाज सुनें</h2>
 <audio id="playback" controls preload="metadata" style="width:100%" hidden></audio>
-<p id="audioStatus" role="status">Select recording before starting.</p>
+<p id="audioStatus" role="status">Select Record & Listen before starting.</p>
 <button id="clearAudio" type="button" disabled onclick="clearRecording()">Clear Recording / रिकॉर्डिंग हटाएँ</button>
 </div>
 <div class="card">
@@ -313,40 +313,43 @@ let stopTimer = null;
 let restartTimer=null, startupTimer=null, restarts=0, sessionBase=[], sessionFinal=[];
 
 
-let audioRun=0, audioStream=null, audioRecorder=null, audioUrl=null;
+let audioRun=0, audioStream=null, audioUrl=null, audioCtx=null, audioNode=null, audioSource=null, audioChunks=[], audioRate=0, recordOnly=false;
 function clearRecording(){
-  ++audioRun;
-  stopLocalAudio();
-  const player=$("playback"); player.pause(); player.removeAttribute("src"); player.load(); player.hidden=true;
-  if(audioUrl){URL.revokeObjectURL(audioUrl);audioUrl=null;}
-  $("clearAudio").disabled=true; $("audioStatus").textContent="Select recording before starting.";
+ ++audioRun; stopLocalAudio(false);
+ const player=$("playback"); player.pause(); player.removeAttribute("src"); player.load(); player.hidden=true;
+ if(audioUrl){URL.revokeObjectURL(audioUrl);audioUrl=null;}
+ $("clearAudio").disabled=true; $("audioStatus").textContent="Select Record & Listen before starting.";
 }
-function stopLocalAudio(){
-  const recorder=audioRecorder; audioRecorder=null;
-  if(recorder && recorder.state!=="inactive") {try{recorder.stop();}catch(e){}}
-  if(audioStream){audioStream.getTracks().forEach(t=>t.stop());audioStream=null;}
+function stopLocalAudio(keep=false){
+ if(audioNode){audioNode.onaudioprocess=null;audioNode.disconnect();audioNode=null;}
+ if(audioSource){audioSource.disconnect();audioSource=null;}
+ if(audioStream){audioStream.getTracks().forEach(t=>t.stop());audioStream=null;}
+ if(audioCtx){audioCtx.close().catch(()=>{});audioCtx=null;}
+ const chunks=audioChunks; audioChunks=[];
+ if(!keep)return;
+ const n=chunks.reduce((a,c)=>a+c.length,0);
+ if(!n){$("audioStatus").textContent="No recording captured.";return;}
+ const b=new ArrayBuffer(44+n*2),v=new DataView(b);
+ const tag=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i));};
+ tag(0,"RIFF");v.setUint32(4,b.byteLength-8,true);tag(8,"WAVE");tag(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,audioRate,true);v.setUint32(28,audioRate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);tag(36,"data");v.setUint32(40,n*2,true);
+ let pos=44;for(const c of chunks)for(const x of c){const y=Math.max(-1,Math.min(1,x));v.setInt16(pos,y<0?y*32768:y*32767,true);pos+=2;}
+ audioUrl=URL.createObjectURL(new Blob([b],{type:"audio/wav"}));$("playback").src=audioUrl;$("playback").hidden=false;$("clearAudio").disabled=false;$("audioStatus").textContent="Recording: "+(n/audioRate).toFixed(1)+" seconds. Listen to your reading.";
 }
 async function prepareLocalAudio(){
-  const run=audioRun;
-  if(!$("recordConsent").checked)return;
-  if(!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder){$("audioStatus").textContent="Recording unavailable on this browser. Reading can continue.";return;}
-  let stream;
-  try{
-    stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    if(run!==audioRun || !reading){stream.getTracks().forEach(t=>t.stop());return;}
-    audioStream=stream;
-    const recorder=new MediaRecorder(stream), chunks=[]; audioRecorder=recorder;
-    recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-    recorder.onstop=()=>{
-      if(run!==audioRun)return;
-      if(!chunks.length){$("audioStatus").textContent="No recording captured.";return;}
-      const blob=new Blob(chunks,{type:recorder.mimeType||chunks[0].type});
-      audioUrl=URL.createObjectURL(blob); $("playback").src=audioUrl; $("playback").hidden=false;
-      $("clearAudio").disabled=false; $("audioStatus").textContent="Listen to your reading. Audio stays on this page.";
-    };
-    recorder.onerror=()=>{if(run===audioRun){stopLocalAudio();$("audioStatus").textContent="Recording failed. Reading may continue.";}};
-    recorder.start(); $("audioStatus").textContent="Recording locally…";
-  }catch(e){if(stream)stream.getTracks().forEach(t=>t.stop());if(run===audioRun)$("audioStatus").textContent="Recording unavailable or permission denied. Reading may continue.";}
+ const run=audioRun; let stream;
+ try{
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC||!navigator.mediaDevices?.getUserMedia)throw Error("Unsupported browser");
+ stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1},video:false});
+ if(run!==audioRun||!reading){stream.getTracks().forEach(t=>t.stop());return;}
+ audioStream=stream; const ctx=new AC();audioCtx=ctx;await ctx.resume();
+ if(run!==audioRun||!reading)return;
+ audioRate=ctx.sampleRate;audioChunks=[];audioSource=ctx.createMediaStreamSource(stream);audioNode=ctx.createScriptProcessor(4096,1,1);
+ audioNode.onaudioprocess=e=>{if(reading&&run===audioRun)audioChunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));};
+ audioSource.connect(audioNode);audioNode.connect(ctx.destination);
+ startTime=performance.now();$("status").textContent="Recording only — no assessment";$("audioStatus").textContent="Recording locally…";
+ timer=setInterval(()=>{const elapsed=(performance.now()-startTime)/1000;renderClock(elapsed);if(elapsed>=60)stopReading(true);},100);
+ }catch(e){if(stream)stream.getTracks().forEach(t=>t.stop());if(run===audioRun){finishReading("Recording unavailable or permission denied");$("audioStatus").textContent="Recording failed.";}}
 }
 window.addEventListener("pagehide",()=>{clearRecording();if(reading)resetReading();});
 
@@ -441,7 +444,7 @@ async function startReading() {
   const SR = window.SpeechRecognition ||
              window.webkitSpeechRecognition;
 
-  if(!SR) {
+  if(!SR && !$("recordConsent").checked) {
     $("status").innerText =
       "Speech recognition not supported. Try Chrome.";
     return;
@@ -449,21 +452,20 @@ async function startReading() {
 
   resetReading();
 
-  shareAllowed = $("consent").checked;
+  recordOnly=$("recordConsent").checked;
+  shareAllowed = !recordOnly && $("consent").checked;
   reading=true; restarts=0; sessionBase=[]; sessionFinal=[];
   $("output").textContent="";
   $("start").disabled=true; $("stop").disabled=false;
   lockFields(true);
-  const run=audioRun;
-  await prepareLocalAudio();
-  if(reading && run===audioRun)openMicrophone(SR);
+  if(recordOnly){$("status").textContent="Starting recording…"; await prepareLocalAudio();}else openMicrophone(SR);
 }
 function openMicrophone(SR){
   if(!reading || stopTime) return;
   const session=new SR(); recognition=session;
   sessionFinal=[];
   session.lang=$("language").value; session.continuous=true;
-  session.interimResults=true; session.maxAlternatives=1;
+  session.interimResults=false; session.maxAlternatives=1;
   $("status").textContent=restarts?"Reconnecting microphone — wait for Listening...":"Starting microphone...";
   startupTimer=setTimeout(()=>{if(recognition===session) finishReading("Microphone connection timed out");},8000);
   session.onstart=()=>{
@@ -473,7 +475,7 @@ function openMicrophone(SR){
       startTime=performance.now();
       timer=setInterval(()=>{
         const elapsed=(performance.now()-startTime)/1000;
-        renderClock(elapsed); calculateResult(Math.max(1,elapsed));
+        renderClock(elapsed);
         if($("mode").value==="assessment" && elapsed>=60) stopReading(true);
       },100);
     }
@@ -485,7 +487,7 @@ function openMicrophone(SR){
     const confirmed=[], interim=[];
     for(let i=0;i<event.results.length;i++){
       const tokens=words(event.results[i][0].transcript);
-      if(event.results[i].isFinal) mergeSegment(confirmed,tokens);
+      if(event.results[i].isFinal) confirmed.push(...tokens);
       else mergeSegment(interim,tokens);
     }
     sessionFinal=confirmed;
@@ -493,7 +495,7 @@ function openMicrophone(SR){
     const combined=stable.slice(); mergeSegment(combined,interim);
     finalSpeech=stable.join(" "); transcript=combined.join(" ");
     $("output").textContent=transcript;
-    calculateResult(Math.max(1,((stopTime||performance.now())-startTime)/1000));
+    
   };
   session.onerror=event=>{
     if(recognition!==session) return;
@@ -516,6 +518,7 @@ function openMicrophone(SR){
 }
 function stopReading(auto=false){
   if(!reading || stopTime) return;
+  if(recordOnly){const seconds=startTime?(performance.now()-startTime)/1000:0; ++audioRun; stopLocalAudio(true); reading=false;clearInterval(timer);lockFields(false);$("start").disabled=false;$("stop").disabled=true;renderClock(seconds);$("wpm").textContent="—";$("accuracy").textContent="—";$("status").textContent="Recording finished — no assessment";$("feedback").textContent="Listen to your recording and practise again.";return;}
   if(!startTime){finishReading("Reading stopped before microphone started");return;}
   stopLocalAudio();
   stopTime=auto?startTime+60000:performance.now();
@@ -551,8 +554,8 @@ function finishReading(error) {
 
   if(!transcript || !startTime) {
 
-    $("status").innerText =
-      error || "No speech captured";
+    $("wpm").textContent="—"; $("accuracy").textContent="—"; $("feedback").textContent="Assessment unavailable. Please retry.";
+    $("status").innerText = error || "No speech captured";
 
     return;
   }
@@ -678,6 +681,7 @@ function calculateResult(seconds){
  const coverage=expected.length?Math.round(100*a.end/expected.length):0;
  $("wpm").textContent=wpm; $("accuracy").textContent=accuracy+"%";
  $("progress").value=coverage;
+ $("liveStats").hidden=reading || !seconds;
  $("liveStats").textContent=`CWPM: ${cwpm} | Correct: ${a.correct} | Incorrect: ${a.wrong} | Skipped: ${a.skipped} | Extra: ${a.extra} | Remaining: ${expected.length-a.end} | Coverage: ${coverage}%`;
  $("analysis").textContent=seconds && !reading?$("liveStats").textContent:"Complete reading to view analysis.";
  $("feedback").textContent=seconds?(a.correct===0?"No reliable word match. Check language and microphone.":accuracy>=90?"Excellent reading match!": "Keep practising slowly and clearly.")+" Scores are estimates from speech recognition.":"Waiting for reading assessment.";
@@ -694,6 +698,7 @@ $("mode").onchange=()=>resetReading();
 
 });
 
+$("recordConsent").onchange=()=>{if($("recordConsent").checked)$("consent").checked=false;};
 loadPassage(); resetReading();
 
 </script>
@@ -701,4 +706,4 @@ loadPassage(); resetReading();
 </body>
 </html>
 
-<!-- Mission Fluency Version 3.2 -->
+<!-- Mission Fluency Version 4.1 -->
